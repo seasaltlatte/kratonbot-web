@@ -1,73 +1,19 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { AiReconstruction } from "@/components/AiReconstruction";
-import { CopyButton } from "@/components/CopyButton";
-import { IkonGaleri, IkonLontar, IkonPena, IkonPerisai } from "@/components/Icons";
-import { LabelChip } from "@/components/LabelLegend";
+import { PewarnaanFoto } from "@/components/PewarnaanFoto";
 import { Reveal } from "@/components/Reveal";
 import { SectionTitle } from "@/components/SectionTitle";
-import { getCardByTitle } from "@/lib/cards";
-import { GALLERY, type AiIllustration, type GalleryItem } from "@/lib/gallery";
-import { KATEGORI_INDEX } from "@/lib/labels";
+import { GALERI_PEWARNAAN, type GalleryItem } from "@/lib/gallery";
 
 export const metadata: Metadata = {
-  title: "Galeri rekonstruksi AI vs arsip | Surantara",
+  title: "Galeri pewarnaan foto arsip | Surantara",
 };
 
-const RULES: { icon: ReactNode; text: string }[] = [
-  { icon: <IkonGaleri className="size-5" />, text: "Ilustrasi AI selalu dipasang berdampingan dengan foto arsip atau kondisi nyata." },
-  {
-    icon: <IkonPena className="size-5" />,
-    text: "Gayanya sengaja dibuat seperti lukisan atau sketsa, bukan foto, dan diberi tulisan “Ilustrasi AI” di gambarnya.",
-  },
-  { icon: <IkonLontar className="size-5" />, text: "Model AI, pembuat, tanggal, dan prompt yang dipakai dicantumkan lengkap." },
-  {
-    icon: <IkonPerisai className="size-5" />,
-    text: "Bagian yang terpaksa dibayangkan AI ditulis terang-terangan, dan tingkat spekulasinya diberi nilai.",
-  },
-  {
-    icon: <IkonPerisai className="size-5" />,
-    text: "Setiap ilustrasi hanyalah perkiraan: tidak 100% sama dengan bentuk, warna, atau kejadian yang sebenarnya.",
-  },
-];
-
-// Ilustrasi AI cukup disimpan sebagai public/galeri/<id>.webp|png|jpg; halaman memakainya otomatis.
-// Isi `ai` di src/lib/gallery.ts hanya perlu jika ingin mencantumkan model, pembuat, dan tanggal yang tepat.
-function cariIlustrasi(item: GalleryItem): AiIllustration | undefined {
-  if (item.ai) return item.ai;
-  for (const ext of ["webp", "png", "jpg", "jpeg"]) {
-    const file = path.join(process.cwd(), "public", "galeri", `${item.id}.${ext}`);
-    if (!fs.existsSync(file)) continue;
-    const t = fs.statSync(file).mtime;
-    const date = `${String(t.getDate()).padStart(2, "0")}-${String(t.getMonth() + 1).padStart(2, "0")}-${t.getFullYear()}`;
-    return { src: `/galeri/${item.id}.${ext}`, width: 1200, height: 900, model: "Gemini", madeBy: "Kelompok 4", date };
-  }
-  return undefined;
-}
-
-const LEVELS = { rendah: 1, sedang: 2, tinggi: 3 } as const;
 const SITE = {
   kasunanan: { name: "Keraton Kasunanan", dot: "bg-kasunanan" },
   mangkunegaran: { name: "Pura Mangkunegaran", dot: "bg-pareanom" },
 };
-
-function SpeculationMeter({ level }: { level: GalleryItem["speculation"] }) {
-  const n = LEVELS[level];
-  return (
-    <span className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-perkamen">
-      <span className="flex gap-1" aria-hidden="true">
-        {[1, 2, 3].map((i) => (
-          <span key={i} className={`h-2 w-5 ${i <= n ? "bg-emas" : "bg-garis"}`} />
-        ))}
-      </span>
-      Spekulasi {level}
-    </span>
-  );
-}
 
 // Bingkai gambar yang sama untuk arsip dan ilustrasi supaya keduanya mudah dibandingkan.
 function Frame({ label, tone, children }: { label: string; tone: "arsip" | "ai"; children: ReactNode }) {
@@ -89,9 +35,7 @@ function Frame({ label, tone, children }: { label: string; tone: "arsip" | "ai";
 }
 
 function GalleryEntry({ item, index }: { item: GalleryItem; index: number }) {
-  const cards = item.cards.map(getCardByTitle);
   const a = item.archive;
-  const ai = cariIlustrasi(item);
   return (
     <article id={item.id} className="relative scroll-mt-24 border border-emas/35 bg-permukaan/95 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.65)]">
       <span className="absolute -top-px -left-px size-4 border-t-2 border-l-2 border-emas" aria-hidden="true" />
@@ -110,13 +54,10 @@ function GalleryEntry({ item, index }: { item: GalleryItem; index: number }) {
             </h2>
           </div>
         </div>
-        <SpeculationMeter level={item.speculation} />
       </header>
 
       <div className="p-5 sm:p-7">
-        <p className="text-abu">{item.speculationReason}</p>
-
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           <figure>
             <Frame label={`Arsip · ${a.year}`} tone="arsip">
               <Image src={a.src} alt={a.caption} fill unoptimized sizes="(min-width: 768px) 45vw, 100vw" className="object-contain" />
@@ -139,7 +80,7 @@ function GalleryEntry({ item, index }: { item: GalleryItem; index: number }) {
             </figcaption>
           </figure>
 
-          <AiReconstruction item={item} initialAi={ai} />
+          <PewarnaanFoto item={item} />
         </div>
       </div>
     </article>
@@ -152,27 +93,15 @@ export default function GaleriPage() {
       <Reveal>
         <SectionTitle panel
           as="h1"
-          script="Antara bukti dan bayangan"
-          title="Rekonstruksi AI vs arsip"
-          intro="Gambar masa lalu buatan AI sebagian besar berisi rekaan, karena AI mengisi bagian yang tidak tercatat di sumber. Galeri ini memasangkan setiap rekonstruksi dengan bukti aslinya, supaya kamu bisa melihat sendiri mana yang tercatat dan mana yang dibayangkan."
+          script="Dari hitam-putih ke berwarna"
+          title="Galeri Pewarnaan Foto Arsip"
+          intro="Foto lama Keraton Kasunanan dan Pura Mangkunegaran bisa kamu warnai di sini, untuk membayangkan suasananya dulu. Warnanya perkiraan; foto aslinya tetap ada di sebelah kiri."
         />
       </Reveal>
 
       <div className="mx-auto mt-14 max-w-5xl">
-        <section className="border border-garis bg-permukaan/90 p-5 sm:p-7">
-          <h2 className="text-center text-sm font-normal tracking-[0.14em] uppercase">Aturan rekonstruksi di galeri ini</h2>
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-            {RULES.map((r) => (
-              <li key={r.text} className="flex gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emas/50 text-emas">{r.icon}</span>
-                <span className="leading-relaxed text-abu">{r.text}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <nav aria-label="Daftar rekonstruksi" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {GALLERY.map((item, i) => (
+        <nav aria-label="Daftar foto" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {GALERI_PEWARNAAN.map((item, i) => (
             <a
               key={item.id}
               href={`#${item.id}`}
@@ -180,13 +109,12 @@ export default function GaleriPage() {
             >
               <span className="font-display text-xl text-emas tabular-nums">{String(i + 1).padStart(2, "0")}</span>
               <span className="text-sm leading-snug text-perkamen">{item.title}</span>
-              <SpeculationMeter level={item.speculation} />
             </a>
           ))}
         </nav>
 
         <div className="mt-14 space-y-14">
-          {GALLERY.map((item, i) => (
+          {GALERI_PEWARNAAN.map((item, i) => (
             <Reveal key={item.id}>
               <GalleryEntry item={item} index={i} />
             </Reveal>

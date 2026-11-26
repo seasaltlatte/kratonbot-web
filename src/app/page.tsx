@@ -8,7 +8,7 @@ import { ScrollSpine } from "@/components/ScrollSpine";
 import { SectionTitle } from "@/components/SectionTitle";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getCards } from "@/lib/cards";
-import { GALLERY } from "@/lib/gallery";
+import { GALERI_PEWARNAAN, GALLERY } from "@/lib/gallery";
 import { TIMELINE } from "@/lib/timeline";
 
 const chatLink = (q: string) => `/chat?q=${encodeURIComponent(q)}`;
@@ -104,10 +104,10 @@ export default function Home() {
     },
     {
       href: "/galeri",
-      big: `${GALLERY.length}`,
+      big: `${GALERI_PEWARNAAN.length}`,
       Icon: IkonGaleri,
-      title: "Rekonstruksi AI vs arsip",
-      text: "Foto arsip di samping bayangan AI.",
+      title: "Pewarnaan foto arsip",
+      text: "Foto lama keraton, diwarnai otomatis."
     },
   ];
 
