@@ -124,6 +124,8 @@ export default function Home() {
             <div className="absolute inset-0 -z-10 overflow-hidden">
               <Image src={HERO.src} alt="" fill priority unoptimized sizes="100vw" className="lukisan hero-bg object-cover" />
               <div className="absolute inset-0 bg-gradient-to-b from-malam/80 via-malam/20 to-malam/95" />
+              {/* Gelap di sisi kiri agar judul dan tulisan emas terbaca di atas foto. */}
+              <div className="absolute inset-0 bg-gradient-to-r from-malam/75 via-malam/35 to-transparent" />
               <div className="absolute inset-0" aria-hidden="true">
                 {DUST.map((d, i) => (
                   <span
@@ -144,13 +146,13 @@ export default function Home() {
               <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-[1fr_auto]">
                 {/* Kolom Kiri: Judul Besar, Skrip, & Tombol CTA */}
                 <div className="max-w-4xl text-left lg:mb-12">
-                  <p className="kilau font-script text-3xl sm:text-4xl md:text-5xl">
+                  <p className="kilau font-script text-3xl sm:text-4xl md:text-5xl [filter:drop-shadow(0_2px_3px_rgba(0,0,0,0.95))_drop-shadow(0_0_14px_rgba(0,0,0,0.85))]">
                     Mengenal Lebih Dekat
                   </p>
                   <h1 className="mt-2 font-display text-[clamp(2.4rem,5.5vw,5rem)] leading-[1.15] font-medium tracking-[0.06em] text-perkamen uppercase drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
                     Kerajaan Mataram Islam
                   </h1>
-                  <p className="kilau mt-3 font-script text-2xl sm:text-3xl md:text-4xl [animation-delay:-3.5s]">
+                  <p className="kilau mt-3 font-script text-2xl sm:text-3xl md:text-4xl [animation-delay:-3.5s] [filter:drop-shadow(0_2px_3px_rgba(0,0,0,0.95))_drop-shadow(0_0_14px_rgba(0,0,0,0.85))]">
                     di Kota Surakarta
                   </p>
                   <p className="mt-4 max-w-2xl text-base leading-relaxed text-perkamen/90 italic drop-shadow-[0_1px_4px_rgba(0,0,0,1)] sm:text-lg">

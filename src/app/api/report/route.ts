@@ -35,6 +35,10 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // Apps Script tetap menjawab 200 walau skripnya error atau aksesnya bukan "Anyone" (yang datang halaman
+    // login/error berbentuk HTML). Laporan dianggap masuk hanya jika skrip membalas {"ok":true}.
+    const text = await res.text();
+    if (!/"ok"\s*:\s*true/.test(text)) throw new Error(`Balasan Apps Script tidak valid: ${text.slice(0, 300)}`);
   } catch (e) {
     console.error("[report] gagal mengirim ke webhook:", e);
     return Response.json({ error: "Laporan belum terkirim. Coba lagi." }, { status: 502 });
