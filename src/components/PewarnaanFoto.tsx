@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { IkonGaleri } from "@/components/Icons";
-import type { GalleryItem } from "@/lib/gallery";
+import type { GalleryItem, JenisFoto } from "@/lib/gallery";
 
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -15,12 +15,14 @@ function smoothstep(edge0: number, edge1: number, x: number) {
 type Hasil = { jenis: "berwarna"; dataUrl: string } | { jenis: "sudah-berwarna" };
 
 /**
- * Pewarnaan otomatis foto arsip hitam-putih, berjalan di browser (bukan model AI).
- * 1. Normalisasi terang-gelap foto, 2. deteksi tekstur (gradien Sobel),
- * 3. warna per zona (langit, pepohonan, atap, tanah, dinding) berdasarkan posisi, terang, dan tekstur,
- * 4. warna itu dipasang di atas terang-gelap foto asli, jadi detail dan ketajaman foto tetap utuh.
+ * Pewarnaan otomatis kontekstual untuk foto arsip hitam-putih di browser.
+ * Membedakan palet warna berdasarkan jenis subjek:
+ * - "potret": studio netral hangat (tanpa langit biru), rona kulit sawo matang alami,
+ *   beludru gelap beskap/kebaya, kilau emas tanda kehormatan, dan batik sogan Surakarta.
+ * - "aktivitas": latar pelataran militer, seragam khaki/putih, atap terakota, dan pepohonan.
+ * - "arsitektur": langit pucat selektif, dedaunan tropis, dinding kapur hangat, dan atap genteng.
  */
-async function warnaiFotoArsip(imageUrl: string): Promise<Hasil> {
+async function warnaiFotoArsip(imageUrl: string, jenis: JenisFoto = "arsitektur"): Promise<Hasil> {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
     img.crossOrigin = "anonymous";
@@ -83,7 +85,7 @@ async function warnaiFotoArsip(imageUrl: string): Promise<Hasil> {
         const normLum = new Float32Array(total);
         for (let i = 0; i < total; i++) normLum[i] = Math.max(0, Math.min(1, (lumArr[i] - lowCut) / range));
 
-        // 2. Gradien Sobel untuk mengenali tekstur dedaunan.
+        // 2. Gradien Sobel untuk mengenali tekstur halus (kulit/langit) vs tajam (daun/batik/medali).
         const gradMag = new Float32Array(total);
         for (let y = 1; y < h - 1; y++) {
           for (let x = 1; x < w - 1; x++) {
@@ -94,59 +96,167 @@ async function warnaiFotoArsip(imageUrl: string): Promise<Hasil> {
           }
         }
 
-        // 3–4. Warna per zona, lalu dipasang di atas terang-gelap foto asli.
+        // 3–4. Pewarnaan kontekstual berdasarkan jenis foto, mempertahankan detail terang-gelap asli.
         for (let y = 0; y < h; y++) {
           const ny = y / h;
           for (let x = 0; x < w; x++) {
+            const nx = x / w;
             const i = y * w + x;
             const l = normLum[i];
             const gEdge = gradMag[i];
 
-            const skyW = smoothstep(0.62, 0.08, ny) * smoothstep(0.62, 0.85, l) * (1 - smoothstep(0.12, 0.38, gEdge));
-            const foliageW =
-              smoothstep(0.08, 0.35, gEdge) * smoothstep(0.08, 0.28, l) * (1 - smoothstep(0.52, 0.78, l)) * smoothstep(0.85, 0.2, ny);
-            const roofW =
-              smoothstep(0.15, 0.38, ny) *
-              (1 - smoothstep(0.58, 0.78, ny)) *
-              smoothstep(0.12, 0.26, l) *
-              (1 - smoothstep(0.48, 0.68, l)) *
-              (1 - foliageW * 0.6);
-            const groundW = smoothstep(0.58, 0.88, ny) * (1 - smoothstep(0.75, 0.95, l));
+            let r: number;
+            let g: number;
+            let b: number;
 
-            // Dinding kapur, tiang, dan bayangan hangat.
-            let r: number, g: number, b: number;
-            if (l < 0.35) {
-              const t = l / 0.35;
-              r = lerp(46, 118, t);
-              g = lerp(38, 98, t);
-              b = lerp(34, 82, t);
-            } else if (l < 0.72) {
-              const t = (l - 0.35) / 0.37;
-              r = lerp(118, 218, t);
-              g = lerp(98, 202, t);
-              b = lerp(82, 174, t);
-            } else {
-              const t = (l - 0.72) / 0.28;
-              r = lerp(218, 248, t);
-              g = lerp(202, 241, t);
-              b = lerp(174, 224, t);
-            }
             const mix = (tr: number, tg: number, tb: number, wgt: number) => {
               r = lerp(r, tr, wgt);
               g = lerp(g, tg, wgt);
               b = lerp(b, tb, wgt);
             };
-            mix(lerp(112, 184, l), lerp(68, 118, l), lerp(48, 82, l), roofW * 0.65); // atap terakota, kayu jati
-            mix(lerp(58, 126, l), lerp(86, 148, l), lerp(54, 92, l), foliageW * 0.75); // pepohonan
-            mix(lerp(142, 218, l), lerp(120, 196, l), lerp(94, 162, l), groundW * 0.55); // halaman, tanah
-            mix(lerp(158, 228, ny), lerp(196, 236, ny), lerp(226, 244, ny), skyW * 0.85); // langit siang
 
-            // Pertahankan terang-gelap asli: geser warna supaya kecerahannya sama dengan foto.
-            const target = 12 + l * 238;
-            const shift = target - (0.299 * r + 0.587 * g + 0.114 * b);
-            src[i * 4] = clamp(r + shift);
-            src[i * 4 + 1] = clamp(g + shift);
-            src[i * 4 + 2] = clamp(b + shift);
+            if (jenis === "potret") {
+              // Basis studio netral hangat: hitam beludru pekat untuk beskap/kebaya, krem hangat untuk latar studio.
+              if (l < 0.30) {
+                const t = l / 0.30;
+                r = lerp(24, 68, t);
+                g = lerp(22, 62, t);
+                b = lerp(23, 58, t);
+              } else if (l < 0.72) {
+                const t = (l - 0.30) / 0.42;
+                r = lerp(68, 184, t);
+                g = lerp(62, 174, t);
+                b = lerp(58, 162, t);
+              } else {
+                const t = (l - 0.72) / 0.28;
+                r = lerp(184, 242, t);
+                g = lerp(174, 236, t);
+                b = lerp(162, 224, t);
+              }
+
+              // Rona kulit sawo matang Jawa alami (area wajah tengah-atas & tangan)
+              const faceZone =
+                smoothstep(0.10, 0.20, ny) *
+                (1 - smoothstep(0.36, 0.48, ny)) *
+                smoothstep(0.16, 0.30, nx) *
+                (1 - smoothstep(0.70, 0.84, nx));
+              const handZone =
+                smoothstep(0.72, 0.80, ny) *
+                (1 - smoothstep(0.94, 0.99, ny)) *
+                (smoothstep(0.06, 0.16, nx) * (1 - smoothstep(0.28, 0.38, nx)) +
+                  smoothstep(0.62, 0.72, nx) * (1 - smoothstep(0.84, 0.94, nx)));
+              const skinLum = smoothstep(0.32, 0.48, l) * (1 - smoothstep(0.78, 0.90, l));
+              const skinSmooth = 1 - smoothstep(0.10, 0.28, gEdge);
+              const skinW = Math.min(1, faceZone + handZone * 0.75) * skinLum * skinSmooth;
+              mix(lerp(152, 232, l), lerp(104, 184, l), lerp(80, 152, l), skinW * 0.68);
+
+              // Aksen kilau emas/kuningan pada bintang ordo kehormatan, selempang & perhiasan (area dada)
+              const medalZone =
+                smoothstep(0.32, 0.40, ny) *
+                (1 - smoothstep(0.70, 0.78, ny)) *
+                smoothstep(0.22, 0.32, nx) *
+                (1 - smoothstep(0.68, 0.78, nx));
+              const goldW = medalZone * smoothstep(0.14, 0.36, gEdge) * smoothstep(0.45, 0.72, l);
+              mix(lerp(186, 232, l), lerp(152, 198, l), lerp(86, 126, l), goldW * 0.62);
+
+              // Corak Batik Sogan khas Surakarta (bagian bawah, bertekstur motif)
+              const batikZone =
+                smoothstep(0.60, 0.72, ny) *
+                smoothstep(0.12, 0.24, nx) *
+                (1 - smoothstep(0.76, 0.88, nx));
+              const batikW = batikZone * smoothstep(0.06, 0.24, gEdge);
+              const sogaR = l < 0.48 ? lerp(42, 92, l / 0.48) : lerp(152, 218, (l - 0.48) / 0.52);
+              const sogaG = l < 0.48 ? lerp(28, 60, l / 0.48) : lerp(124, 190, (l - 0.48) / 0.52);
+              const sogaB = l < 0.48 ? lerp(18, 38, l / 0.48) : lerp(84, 144, (l - 0.48) / 0.52);
+              mix(sogaR, sogaG, sogaB, batikW * 0.72);
+            } else if (jenis === "aktivitas") {
+              // Foto aktivitas luar ruang & barak militer (misal Legiun Mangkunegaran)
+              if (l < 0.35) {
+                const t = l / 0.35;
+                r = lerp(40, 110, t);
+                g = lerp(35, 96, t);
+                b = lerp(30, 82, t);
+              } else if (l < 0.75) {
+                const t = (l - 0.35) / 0.40;
+                r = lerp(110, 214, t);
+                g = lerp(96, 200, t);
+                b = lerp(82, 178, t);
+              } else {
+                const t = (l - 0.75) / 0.25;
+                r = lerp(214, 246, t);
+                g = lerp(200, 240, t);
+                b = lerp(178, 226, t);
+              }
+
+              // Langit hanya di strip atas yang sangat terang dan rata
+              const skyW = smoothstep(0.24, 0.04, ny) * smoothstep(0.76, 0.92, l) * (1 - smoothstep(0.05, 0.14, gEdge));
+              // Pepohonan (daun gelap bertekstur di bagian atas)
+              const foliageW =
+                smoothstep(0.10, 0.32, gEdge) * smoothstep(0.06, 0.22, l) * (1 - smoothstep(0.42, 0.62, l)) * (1 - smoothstep(0.45, 0.62, ny));
+              // Atap genteng terakota barak
+              const roofW =
+                smoothstep(0.08, 0.20, ny) *
+                (1 - smoothstep(0.36, 0.48, ny)) *
+                smoothstep(0.20, 0.40, l) *
+                (1 - smoothstep(0.65, 0.80, l)) *
+                (1 - foliageW * 0.7);
+              // Tanah pelataran berpasir
+              const groundW = smoothstep(0.56, 0.84, ny) * (1 - smoothstep(0.82, 0.96, l));
+
+              mix(lerp(120, 174, l), lerp(78, 118, l), lerp(56, 86, l), roofW * 0.52);
+              mix(lerp(56, 112, l), lerp(82, 134, l), lerp(48, 82, l), foliageW * 0.70);
+              mix(lerp(154, 210, l), lerp(138, 192, l), lerp(114, 162, l), groundW * 0.42);
+              mix(lerp(176, 214, ny), lerp(202, 226, ny), lerp(222, 238, ny), skyW * 0.50);
+            } else {
+              // Mode "arsitektur": bangunan, gerbang, dan lanskap luar ruang
+              if (l < 0.35) {
+                const t = l / 0.35;
+                r = lerp(42, 114, t);
+                g = lerp(36, 96, t);
+                b = lerp(32, 82, t);
+              } else if (l < 0.72) {
+                const t = (l - 0.35) / 0.37;
+                r = lerp(114, 216, t);
+                g = lerp(96, 204, t);
+                b = lerp(82, 182, t);
+              } else {
+                const t = (l - 0.72) / 0.28;
+                r = lerp(216, 246, t);
+                g = lerp(204, 240, t);
+                b = lerp(182, 226, t);
+              }
+
+              // Langit selektif: hanya bagian atas yang benar-benar polos & terang agar tembok kapur putih tidak membiru
+              const skyW = smoothstep(0.42, 0.06, ny) * smoothstep(0.74, 0.90, l) * (1 - smoothstep(0.06, 0.16, gEdge));
+              const foliageW =
+                smoothstep(0.08, 0.32, gEdge) * smoothstep(0.08, 0.26, l) * (1 - smoothstep(0.50, 0.72, l)) * smoothstep(0.85, 0.18, ny);
+              const roofW =
+                smoothstep(0.16, 0.36, ny) *
+                (1 - smoothstep(0.56, 0.76, ny)) *
+                smoothstep(0.14, 0.28, l) *
+                (1 - smoothstep(0.48, 0.68, l)) *
+                (1 - foliageW * 0.65);
+              const groundW = smoothstep(0.60, 0.88, ny) * (1 - smoothstep(0.78, 0.95, l));
+
+              mix(lerp(116, 178, l), lerp(74, 118, l), lerp(52, 82, l), roofW * 0.58); // atap terakota, kayu jati
+              mix(lerp(56, 118, l), lerp(84, 140, l), lerp(50, 86, l), foliageW * 0.72); // pepohonan tropis
+              mix(lerp(150, 212, l), lerp(132, 192, l), lerp(108, 162, l), groundW * 0.45); // halaman, tanah
+              mix(lerp(172, 216, ny), lerp(200, 228, ny), lerp(222, 240, ny), skyW * 0.58); // langit alami pucat
+            }
+
+            // Reduksi saturasi halus di bayangan pekat & sorotan putih murni agar tampak fotografis alami
+            const origLum = lumArr[i];
+            const target = lerp(origLum, 10 + l * 238, 0.45);
+            const satRollOff = smoothstep(0.04, 0.22, l) * (1 - smoothstep(0.82, 0.98, l) * 0.62);
+            const curLum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const rFinal = lerp(curLum, r, satRollOff);
+            const gFinal = lerp(curLum, g, satRollOff);
+            const bFinal = lerp(curLum, b, satRollOff);
+            const shift = target - (0.299 * rFinal + 0.587 * gFinal + 0.114 * bFinal);
+
+            src[i * 4] = clamp(rFinal + shift);
+            src[i * 4 + 1] = clamp(gFinal + shift);
+            src[i * 4 + 2] = clamp(bFinal + shift);
             src[i * 4 + 3] = 255;
           }
         }
@@ -173,7 +283,7 @@ export function PewarnaanFoto({ item }: { item: GalleryItem }) {
   async function warnai() {
     setStatus("loading");
     try {
-      const hasil = await warnaiFotoArsip(item.archive.src);
+      const hasil = await warnaiFotoArsip(item.archive.src, item.jenis ?? "arsitektur");
       if (hasil.jenis === "sudah-berwarna") {
         setStatus("sudah-berwarna");
         return;

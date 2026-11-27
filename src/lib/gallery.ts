@@ -14,10 +14,13 @@ export type ArchivePhoto = {
   institution?: string;
 };
 
+export type JenisFoto = "arsitektur" | "potret" | "aktivitas";
+
 export type GalleryItem = {
   id: string;
   title: string;
   site: "kasunanan" | "mangkunegaran";
+  jenis?: JenisFoto; // menentukan palet pewarnaan kontekstual (potret studio, arsitektur, atau aktivitas)
   archive: ArchivePhoto;
   cards: string[]; // awalan judul kartu pengetahuan yang menjadi dasar
   fotoModern?: true; // foto masa kini yang sudah berwarna: dipakai di linimasa, tidak tampil di galeri pewarnaan
@@ -135,6 +138,7 @@ export const GALLERY: GalleryItem[] = [
     id: "pakubuwono-xii",
     title: "Susuhunan Pakubuwono XII pada masa revolusi kemerdekaan",
     site: "kasunanan",
+    jenis: "potret",
     archive: {
       src: "https://upload.wikimedia.org/wikipedia/commons/b/ba/COLLECTIE_TROPENMUSEUM_Pakoe_Boewono_XII_de_Susuhunan_van_Solo_in_de_kraton_TMnr_60052129.jpg",
       width: 480,
@@ -169,6 +173,7 @@ export const GALLERY: GalleryItem[] = [
     id: "legiun-mangkunegaran",
     title: "Latihan Anggar Bayonet Pasukan Legiun Mangkunegaran",
     site: "mangkunegaran",
+    jenis: "aktivitas",
     archive: {
       src: "/arsip/legiun-mangkunegaran.jpg",
       width: 850,
@@ -186,6 +191,7 @@ export const GALLERY: GalleryItem[] = [
     id: "pakubuwono-x",
     title: "Sri Susuhunan Pakubuwana X dengan Tanda Kehormatan",
     site: "kasunanan",
+    jenis: "potret",
     archive: {
       src: "/arsip/pakubuwono-x.jpg",
       width: 634,
@@ -203,6 +209,7 @@ export const GALLERY: GalleryItem[] = [
     id: "mangkunegara-vii",
     title: "KGPAA Mangkunegara VII dan Gusti Kanjeng Ratu Timur",
     site: "mangkunegaran",
+    jenis: "potret",
     archive: {
       src: "/arsip/mangkunegara-vii-ratu-timur.jpg",
       width: 451,
