@@ -27,6 +27,16 @@ const BARU: Record<string, ArchivePhoto> = {
     licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
     sourceUrl: `${COMMONS}COLLECTIE_TROPENMUSEUM_De_ingang_van_het_graf_van_Sultan_Agung_op_de_begraafplaats_Imogiri_TMnr_60004750.jpg`,
   },
+  kartasura: {
+    src: "https://upload.wikimedia.org/wikipedia/commons/e/e5/Karaton_Kartasura_Map.jpg",
+    width: 1000,
+    height: 824,
+    caption: "Peta dan rekonstruksi denah kompleks Keraton Kartasura.",
+    author: "Pembuat tidak diketahui",
+    year: "tahun tidak diketahui",
+    license: "Domain publik",
+    sourceUrl: `${COMMONS}Karaton_Kartasura_Map.jpg`,
+  },
   "kartasura-peta": {
     src: "https://upload.wikimedia.org/wikipedia/commons/e/e5/Karaton_Kartasura_Map.jpg",
     width: 1000,

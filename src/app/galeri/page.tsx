@@ -74,7 +74,7 @@ function GalleryEntry({ item, index }: { item: GalleryItem; index: number }) {
               )}
               ,{" "}
               <a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-emas">
-                Wikimedia Commons
+                {a.sourceUrl.includes("universiteitleiden.nl") ? "Koleksi Digital Leiden" : "Wikimedia Commons"}
               </a>
               .
             </figcaption>
